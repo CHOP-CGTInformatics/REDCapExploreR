@@ -16,27 +16,32 @@ field_relationship_summary(
 
 \item{codebook}{A codebook returned by \code{\link[=build_codebook]{build_codebook()}}.}
 
-\item{include_diagnostics}{Include project-wide interpretation issues as an
+\item{include_diagnostics}{Include project-wide interpretation findings as an
 additional \code{diagnostics} tibble (Project Diagnostics). Default is \code{FALSE}.}
 
-\item{include_inspection_log}{Include every inspected metadata location and
-reference diagnostic as an additional \code{inspection_log} tibble. Default is
-\code{FALSE}. This is independent of \code{include_diagnostics}.}
+\item{include_inspection_log}{Include the project-wide inventory of metadata
+locations, reference findings, and exclusions as an additional
+\code{inspection_log} tibble. Default is \code{FALSE}. This is independent of
+\code{include_diagnostics}.}
 }
 \value{
 A list with classes \code{redcap_field_relationship_summary} and \code{list},
-containing seven tibbles by default:
+containing four tibbles by default:
 \itemize{
-\item \code{field}: the selected field's definition and context.
-\item \code{upstream}: fields it references, directly or indirectly.
-\item \code{downstream}: fields and project settings that reference it, directly or indirectly.
-\item \code{references}: related reference occurrences with original expressions.
-\item \code{summary}: explanations grouped by metadata location, expression, and reference interpretation.
-\item \code{issues}: interpretation issues in selected or related metadata.
-\item \code{coverage}: project-wide source counts, interpretation limits, and exclusions.
+\item \code{field} (Field): one row with the selected field's definition and context.
+The viewer shows its columns as \strong{Attribute} and \strong{Value} pairs.
+\item \code{relationships} (Relationships): related fields and settings with their
+direction, connection, reference chain, and interpretation note. The
+\code{related_field_definition} list-column contains the related field's
+dictionary metadata.
+\item \code{metadata_references} (Metadata References): grouped references and
+interpretation findings for the selected field and related items. The
+\code{details} list-column holds technical metadata, chain paths, and individual
+reference occurrences.
+\item \code{coverage} (Project Coverage): project-wide source counts, interpretation limits, and exclusions.
 }
 
-Optional tibbles are \code{diagnostics} (project-wide interpretation issues, when
+Optional tibbles are \code{diagnostics} (project-wide interpretation findings, when
 \code{include_diagnostics = TRUE}) and \code{inspection_log} (the full inspection
 inventory, when \code{include_inspection_log = TRUE}).
 }
@@ -54,42 +59,95 @@ complete definitions must be rebuilt.
 Use dictionary field names rather than labels or exported checkbox columns.
 For example, supply \code{symptoms}, not \code{symptoms___fever}.
 }
-\section{Reading relationships}{
+\section{Relationships}{
 
-Upstream means what the selected field references; downstream means where it
-is referenced. Each related item appears once, with its minimum depth and one
-representative shortest reference chain. Alternative related references remain
-in \code{references}.
+Each related item appears once per direction. R and the viewer show the
+same columns with these labels:
+\itemize{
+\item \code{item_name} (\strong{Item}) is the field name or project setting key.
+\item \code{direction} (\strong{Direction}) is \code{"upstream"} for an input the selected field
+depends on, or \code{"downstream"} for an item that uses it.
+\item \code{item_kind} (\strong{Kind}) is \code{"field"} or \code{"project_setting"}.
+\item \code{form_name} (\strong{Instrument}) and \code{field_label} (\strong{Label}) identify the
+instrument and display label of a related field.
+\item \code{connection} (\strong{Connection}) is \code{"direct"} for one reference step or
+\code{"indirect"} for two or more.
+\item \code{reference_chain} (\strong{Reference chain}) shows one shortest path, starting
+with the selected field. Arrows point toward the item that uses the
+reference, including when they point back toward the selected field.
+\item \code{interpretation_note} (\strong{Interpretation note}) describes any limits along
+the displayed chain.
+\item \code{related_field_definition} (\strong{Related Field Definition}) is a one-row
+table of the related field's dictionary metadata. Expand \strong{Field definition}
+in the viewer. Project settings have an empty definition.
+}
 
-\code{references} has one row per occurrence; \code{summary} groups occurrences, so their
-row counts can differ. Chains describe field-level connections, not continuous
-paths through particular events or repeating instances.
+Chains describe links between fields and settings. Review event, arm, and
+repeating-instance context when deciding how a reference applies.
+}
+
+\section{Metadata References}{
+
+Each row groups matching occurrences in the same metadata location and
+expression or records an additional interpretation finding.
+\itemize{
+\item \code{entry_type} (\strong{Entry type}) is \code{"reference"} or \code{"interpretation_issue"}.
+\item \code{dependent_name} (\strong{Metadata item}) is the field or project setting
+containing the expression.
+\item \code{metadata_column} (\strong{Metadata location}) identifies where the expression
+appears, such as \code{field_note} (\strong{Field note}).
+\item \code{choice_code} (\strong{Containing choice code}) and \code{referenced_choice}
+(\strong{Referenced choice}) appear when applicable. See Checkbox references.
+\item \code{relationship} (\strong{Relationship type}) identifies the kind of use, such as
+\strong{Calculation} (\code{calculation_input}). The viewer adds the action tag when present.
+\item \code{expression} (\strong{Original expression}) is the original REDCap expression
+or display text.
+\item \code{explanation} (\strong{Explanation}) describes the use on a reference row in plain language.
+\item \code{occurrence_count} (\strong{Reference occurrences}) counts appearances of the
+matching reference. Additional findings have zero occurrences.
+\item \code{interpretation_note} (\strong{Interpretation note}) describes any limit for that row.
+\item \code{details} (\strong{Details}) holds supporting metadata and chain paths.
+\code{path} gives occurrence IDs and \code{field_path} gives the item names in order.
+Additional findings can include \code{issue_occurrence_ids} from the inspection.
+}
+
+Expand \strong{Reference occurrences} in the viewer, or read the \code{occurrences}
+table in the R row's \code{details}. It gives the text as written, the first and
+last character positions (counting from 1), and an \code{occurrence_id}. IDs are
+assigned across the codebook before related occurrences are selected, so
+a field's report can contain gaps. Use
+\code{dplyr::bind_rows(purrr::map(report$metadata_references$details, "occurrences"))}
+to combine those tables.
 }
 
 \section{Interpreting references}{
 
-\code{relationship} identifies the connection type, while \code{field_matched} records
-whether the referenced field exists in the dictionary. \code{resolution} describes
-syntax and qualifier interpretation, not data quality.
+A blank \strong{Interpretation note} means the report detected no interpretation
+limit for that row. Use the original configuration to verify how expressions
+behave in REDCap. Findings covered by reference rows appear in their notes.
+Additional findings have their own rows.
 
-\code{status_note} appears as \strong{Interpretation note} in the viewer. It explains
-unresolved, context-dependent, or unclassified references. A blank note means
-no interpretation limit was detected; it does not validate the configuration.
-Notes apply to individual occurrences in \code{references}, grouped evidence in
-\code{summary}, and the displayed chain in \code{upstream} and \code{downstream}. In \code{issues}
-and \code{diagnostics}, they explain issues at metadata locations.
+In Metadata References \code{details}, \code{field_matched} records whether the field
+exists in the dictionary. The \code{resolution} value is \code{"resolved"} when the
+field and supported qualifiers were identified, \code{"context_dependent"} when
+event or repeating-instance context is needed or event mapping is unavailable,
+\code{"unresolved"} when a field or qualifier could not be interpreted or a
+checked constraint failed, or
+\code{"unclassified"} for syntax or action-tag behavior the parser cannot interpret.
 
 Known field references remain linked when qualifiers need interpretation.
 Unknown fields and unsupported annotation candidates do not create traversable
-links; their evidence remains available in interpretation issues.
+links; Metadata References retains the relevant interpretation findings.
 }
 
 \section{Checkbox references}{
 
 The report includes whole-checkbox and individual-option references.
-\code{reference_choice} and \code{reference_choice_label} identify the referenced option.
-\code{choice_code} identifies the containing choice label when an expression occurs
-in a choice label; it is not the referenced option.
+\code{referenced_choice} displays the referenced option's code and label.
+Find the respective raw values \code{reference_choice} and \code{reference_choice_label}
+in \code{details}. \code{choice_code} identifies the choice label containing the
+expression. The table includes each choice column when at least one row
+supplies its value.
 }
 
 \section{Inspection scope}{
@@ -101,15 +159,134 @@ referential integrity. Configuration outside the inspected metadata, such as
 alerts and external scripts, may contain additional uses.
 
 \code{coverage} and optional \code{diagnostics} describe the entire project and are
-identical for every field using the same codebook. \code{issues} retains details
-relevant to the selected field and related items. The optional flags control
+identical for every field using the same codebook. Metadata References keeps
+findings for the selected field and related items. The optional flags control
 returned detail, not analysis or API calls.
 }
 
+\section{Project Coverage}{
+
+\code{coverage} has the same columns as \strong{Project Coverage} in the viewer.
+\itemize{
+\item \code{scope} (\strong{Scope}): \code{"sources"} (\strong{Project sources}) for counts by
+supported metadata source, \code{"project_notes"} (\strong{Project interpretation
+limits}) for project-wide findings when present, or \code{"boundaries"}
+(\strong{Excluded configuration}) for settings outside the inspection.
+\item \code{metadata_column} (\strong{Metadata source}): a source such as \code{branching_logic} or \code{choice_label}.
+This is missing for rows that apply across sources.
+\item \code{status} (\strong{Status}): for a source, \code{"available"}, \code{"partially_available"}, or
+\code{"unavailable"} means the codebook supplied metadata at all, some, or none
+of its locations. Blank values still count as available. The other statuses
+are \code{"interpretation_limits"} for project-wide findings and
+\code{"not_inspected"} for excluded configuration.
+\item \code{location_count} (\strong{Metadata locations}): number of locations for that source, including unavailable
+locations, or number of distinct affected locations on the interpretation
+limits row.
+\item \code{available_count} (\strong{Available locations}): number of locations supplied by the codebook, including
+blanks.
+\item \code{expression_count} (\strong{Nonblank expressions}): number of available locations with nonblank text
+inspected for references.
+\item \code{reference_count} (\strong{Reference occurrences}): number of reference occurrences extracted from a source,
+or number of occurrences with interpretation limits on that rollup row.
+A location can have an interpretation limit without an extracted reference.
+\item \code{note} (\strong{Explanation}): explains a source's limited availability, project interpretation
+limits, or the excluded configuration.
+}
+
+The counts are \code{NA} where they do not apply. The interpretation limits row
+counts locations and occurrences already covered by the source rows.
+Definitions and parser versions are available in \code{inspection_log}.
+}
+
+\section{Project Diagnostics}{
+
+Request \code{include_diagnostics = TRUE} to see interpretation findings across
+the project, including metadata unrelated to the selected field. Each row
+groups findings at one metadata location with the same interpretation status.
+The R table and viewer share five overview columns:
+\itemize{
+\item \code{dependent_name} (\strong{Metadata item}): the field or project setting containing the expression.
+\item \code{metadata_column} (\strong{Metadata location}): where the expression appears.
+\item \code{choice_code} (\strong{Containing choice code}): the option whose label contains
+the expression, when applicable.
+\item \code{expression} (\strong{Original expression}): the original metadata text.
+\item \code{interpretation_note} (\strong{Interpretation note}): what limited interpretation.
+}
+
+The \code{details} list-column (expand \strong{Technical details} in \strong{Details})
+contains \code{source_id} (metadata location ID), \code{dependent_kind} (field or project
+setting), \code{status} (interpretation category), and \code{occurrence_ids} (IDs of
+extracted references with that finding). Use the IDs to look up entries in
+the optional \code{inspection_log}. An issue in the expression itself, such as
+unmatched brackets, can have an empty \code{occurrence_ids} vector.
+}
+
+\section{Full Inspection Log}{
+
+Request \code{include_inspection_log = TRUE} for the project-wide log. The
+\code{inspection_log} tibble and the viewer's \strong{Full Inspection Log} show the
+same columns and rows.
+\itemize{
+\item \code{source_id}: ID of a metadata location. The source row and its reference
+findings share this ID.
+\item \code{dependent_kind}: \code{"field"}, \code{"project_setting"}, or \code{"configuration"}
+for an excluded configuration category.
+\item \code{dependent_name}: name of the field, project setting, or excluded category.
+\item \code{metadata_column}: key for the metadata location, such as \code{field_note}
+or \code{choice_label}.
+\item \code{choice_code}: code of the choice whose label supplies the text,
+when the location is a choice label.
+\item \code{expression}: original text at the location. A reference row repeats
+the full source text.
+\item \code{context}: parser mode for a source (for example, \code{"annotation"} or
+\code{"text"}), relationship type for a reference (for example,
+\code{"displayed_value"}), or \code{"unsupported"} for excluded configuration.
+\item \code{available}: whether the codebook supplied the metadata. Blank values
+count as available. Excluded configuration rows use \code{FALSE}.
+\item \code{reference_count}: total extracted occurrences for a source, including
+occurrences with findings. A reference row counts one of those
+occurrences. Excluded configuration rows count zero.
+\item \code{status}: source outcome, reference interpretation outcome, or exclusion.
+Source outcomes are \code{"blank"}, \code{"unavailable"}, \code{"inspected"},
+\code{"unclassified"}, and \code{"not_inspected"}. Reference outcomes are
+\code{"unresolved"}, \code{"unclassified"}, and \code{"context_dependent"}.
+Excluded configuration is \code{"not_inspected"}. The status \code{"inspected"}
+means the source was scanned for references. Its reference rows can
+still record individual interpretation limits.
+\item \code{detail}: explanation of the outcome or exclusion.
+\item \code{occurrence_id}: ID of the individual extracted reference on a reference row.
+\item \code{row_kind}: \code{"source"} for a retained metadata location, \code{"reference"}
+for an extracted occurrence with a finding, or \code{"scope"} for excluded
+configuration.
+\item \code{definitions_version}: schema version of the codebook's retained definitions.
+\item \code{parser_version}: version of the relationship parser that produced the log.
+}
+
+Values are missing where a column does not apply. Use the \code{source_id} and
+\code{occurrence_ids} from \code{diagnostics$details} in the same report to trace a
+finding. The example below looks up the source and reference rows for the
+\code{retired_weight} finding in \code{mock_codebook}.
+}
+
 \examples{
-relationships <- field_relationship_summary("weight_kg", mock_codebook)
-relationships
-relationships$summary
+report <- field_relationship_summary("weight_kg", mock_codebook)
+report$relationships |>
+  dplyr::select(item_name, direction, connection)
+report$metadata_references |>
+  dplyr::filter(dependent_name \%in\% c("bmi", "weight_review")) |>
+  dplyr::select(dependent_name, expression)
+dplyr::bind_rows(purrr::map(report$metadata_references$details, "occurrences"))
+
+review <- field_relationship_summary(
+  "age", mock_codebook,
+  include_diagnostics = TRUE, include_inspection_log = TRUE
+)
+finding <- review$diagnostics |>
+  dplyr::filter(dependent_name == "diagnostic_example", metadata_column == "field_note")
+ids <- finding$details[[1]]
+review$inspection_log |>
+  dplyr::filter(source_id == ids$source_id, row_kind == "source" | occurrence_id \%in\% ids$occurrence_ids) |>
+  dplyr::select(row_kind, source_id, occurrence_id, reference_count, status, detail)
 }
 \seealso{
 \code{\link[=build_codebook]{build_codebook()}}, \code{\link[=view_field_relationship_summary]{view_field_relationship_summary()}},

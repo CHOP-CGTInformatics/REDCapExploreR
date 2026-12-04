@@ -570,8 +570,13 @@ test_that("available blank annotation columns differ from unavailable columns", 
   blank <- get_test_codebook(metadata)
   expect_false("field_annotation" %in% absent$definitions$source_columns$fields)
   expect_true("field_annotation" %in% blank$definitions$source_columns$fields)
-  expect_true(any(field_relationship_summary("record_id", absent)$coverage$status == "unavailable"))
-  coverage <- field_relationship_summary("record_id", blank)$coverage
-  expect_equal(coverage$status[coverage$metadata_column %in% "field_annotation"], "available")
-  expect_match(coverage$note[coverage$metadata_column %in% "field_annotation"], "0 nonblank expressions")
+  absent_coverage <- field_relationship_summary("record_id", absent)$coverage |>
+    dplyr::filter(.data$metadata_column == "field_annotation")
+  blank_coverage <- field_relationship_summary("record_id", blank)$coverage |>
+    dplyr::filter(.data$metadata_column == "field_annotation")
+  expect_equal(absent_coverage$status, "unavailable")
+  expect_equal(absent_coverage$available_count, 0L)
+  expect_equal(blank_coverage$status, "available")
+  expect_equal(blank_coverage$available_count, 1L)
+  expect_equal(blank_coverage$expression_count, 0L)
 })

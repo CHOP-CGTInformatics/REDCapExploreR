@@ -15,8 +15,26 @@ view_field_relationship_summary(relationships, page_length = 25)
 An \code{htmltools} browsable HTML object.
 }
 \description{
-Displays definitions, references, connections, and coverage as
-searchable HTML tables with original expressions and evidence paths.
+Shows a searchable Relationships table with upstream and
+downstream chains, and a Metadata References table with original
+expressions, interpretation findings, and expandable reference occurrences.
+The viewer also shows the field definition and inspection coverage.
+}
+\details{
+Viewer sections follow the order of the R report. \strong{Field} lays out
+the selected field's metadata as \strong{Attribute} and \strong{Value} pairs.
+\strong{Relationships}, \strong{Metadata References}, and \strong{Project Coverage} use
+readable labels for their R columns. \strong{Project Diagnostics} and \strong{Full
+Inspection Log} appear when requested in the R report. The log uses the R
+column names.
+
+In \strong{Relationships}, expand \strong{Field definition} in \strong{Related Field
+Definition}. In \strong{Metadata References}, expand a count in \strong{Reference
+occurrences} to see the reference text and character positions. Expand
+\strong{Technical details} in \strong{Details} for identifiers and other supporting
+information in \strong{Metadata References} or \strong{Project Diagnostics}.
+See \code{\link[=field_relationship_summary]{field_relationship_summary()}} for the column definitions and an example
+that traces a finding into the log.
 }
 \examples{
 relationships <- field_relationship_summary("weight_kg", mock_codebook)

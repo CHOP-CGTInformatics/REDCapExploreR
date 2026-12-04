@@ -253,7 +253,8 @@ codebook_project$metadata <- codebook_project$metadata |>
       "@DEFAULT='[current-event-name][weight_kg]'", "@UNKNOWN='[weight_kg]'", NA
     ),
     field_note = c(
-      rep(NA_character_, 5), "Weight: [weight_kg]; symptom codes: [symptoms:checked:value]",
+      rep(NA_character_, 5),
+      "Recorded weight: [weight_kg] kg. Confirm [weight_kg] kg before signing off. Symptom codes: [symptoms:checked:value]",
       NA, NA, "Deliberately missing field: [retired_weight]", NA
     ),
     text_validation_type_or_show_slider_number = c("number", "number", "number", rep(NA_character_, 7)),

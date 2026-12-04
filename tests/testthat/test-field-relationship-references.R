@@ -84,7 +84,7 @@ test_that("qualifiers resolve field identity independently of context", {
     sep = " + "
   )
   book$definitions$fields$select_choices_or_calculations[book$definitions$fields$field_name == "bmi"] <- source$expression
-  references <- field_relationship_summary("bmi", book)$references |>
+  references <- get_report_occurrences(field_relationship_summary("bmi", book)) |>
     dplyr::filter(.data$dependent_name == "bmi")
   expect_equal(references$source_field, c(rep("weight_kg", 3), rep("symptoms", 2), "weight_kg"))
   expect_equal(references$resolution, c("resolved", "context_dependent", "unresolved", "resolved", "unresolved", "unresolved"))
@@ -103,9 +103,10 @@ test_that("piping and embedding retain their metadata owner", {
   book$definitions$project <- tibble::tibble(custom_record_label = "[weight_kg]")
   book$definitions$source_columns$project <- "custom_record_label"
   report <- field_relationship_summary("weight_kg", book)
-  expect_true(all(c("field_note", "section_header", "custom_record_label") %in% report$references$metadata_column))
-  expect_equal(report$references$relationship[report$references$dependent_name == "panel"], "embedded_field")
-  expect_equal(report$downstream$item_kind[report$downstream$item_name == "custom_record_label"], "project_setting")
+  references <- get_report_occurrences(report)
+  expect_true(all(c("field_note", "section_header", "custom_record_label") %in% references$metadata_column))
+  expect_equal(references$relationship[references$dependent_name == "panel"], "embedded_field")
+  expect_equal(report$relationships$item_kind[report$relationships$item_name == "custom_record_label"], "project_setting")
 })
 
 test_that("choice label references retain whitespace and choice ownership", {
@@ -115,7 +116,7 @@ test_that("choice label references retain whitespace and choice ownership", {
     select_choices_or_calculations = c(NA, "1, Current [weight_kg] | 2, Other")
   )
   book <- get_codebook(get_codebook_project(list(metadata = metadata)))
-  references <- field_relationship_summary("weight_kg", book)$references
+  references <- get_report_occurrences(field_relationship_summary("weight_kg", book))
   expect_equal(references$metadata_column, "choice_label")
   expect_equal(references$choice_code, "1")
   expect_equal(references$expression, " Current [weight_kg] ")
@@ -133,7 +134,7 @@ test_that("tag-like text inside calculation literals is not a default relationsh
 test_that("adjacent display pipes remain separate field references", {
   book <- get_weight_codebook()
   book$definitions$fields$field_label[8] <- "[weight_kg] [height_cm][bmi]"
-  references <- field_relationship_summary("weight_kg", book)$references
+  references <- get_report_occurrences(field_relationship_summary("weight_kg", book))
   pipes <- dplyr::filter(references, .data$dependent_name == "visit_summary")
   expect_equal(pipes$reference_text, c("[weight_kg]", "[bmi]"))
   expect_equal(pipes$resolution, rep("resolved", 2))
@@ -143,42 +144,42 @@ test_that("field matching is independent of unsupported qualifiers", {
   book <- get_weight_codebook()
   book$definitions$fields$field_label[8] <- "[symptoms:checked:value]; [symptoms:unchecked:value]; [weight_kg:unknown]; [missing_field]"
   report <- field_relationship_summary("symptoms", book)
-  pipes <- dplyr::filter(report$references, .data$source_field == "symptoms")
+  pipes <- dplyr::filter(get_report_occurrences(report), .data$source_field == "symptoms")
   expect_equal(pipes$resolution, c("resolved", "resolved"))
   expect_true(all(pipes$field_matched))
-  expect_true("visit_summary" %in% report$downstream$item_name)
+  expect_true("visit_summary" %in% report$relationships$item_name)
   report <- field_relationship_summary("weight_kg", book)
-  pipe <- dplyr::filter(report$references, .data$modifier == "unknown")
+  pipe <- dplyr::filter(get_report_occurrences(report), .data$modifier == "unknown")
   expect_true(pipe$field_matched)
   expect_equal(pipe$resolution, "unresolved")
-  expect_true("visit_summary" %in% report$downstream$item_name)
-  other <- field_relationship_summary("visit_summary", book)
-  expect_false(other$references$field_matched[other$references$source_field == "missing_field"])
+  expect_true("visit_summary" %in% report$relationships$item_name)
+  other <- get_report_occurrences(field_relationship_summary("visit_summary", book))
+  expect_false(other$field_matched[other$source_field == "missing_field"])
 })
 
 test_that("embedding across instruments has a note without hiding the known relationship", {
   book <- get_weight_codebook()
   book$definitions$fields$form_name[9] <- "other"
   report <- field_relationship_summary("weight_kg", book)
-  embedding <- dplyr::filter(report$references, .data$relationship == "embedded_field")
+  embedding <- dplyr::filter(get_report_occurrences(report), .data$relationship == "embedded_field")
   expect_equal(embedding$resolution, "unresolved")
-  expect_match(embedding$status_note, "same instrument", fixed = TRUE)
-  expect_true("panel" %in% report$downstream$item_name)
+  expect_match(embedding$interpretation_note, "same instrument", fixed = TRUE)
+  expect_true("panel" %in% report$relationships$item_name)
 })
 
 test_that("direction describes self references and cycles independently of interpretation", {
   book <- get_weight_codebook()
   book$definitions$fields$branching_logic[2] <- "[review_required] > 0 and [weight_kg] > 0"
   report <- field_relationship_summary("weight_kg", book)
-  self <- dplyr::filter(report$references, .data$source_field == "weight_kg", .data$dependent_name == "weight_kg")
+  self <- dplyr::filter(get_report_occurrences(report), .data$source_field == "weight_kg", .data$dependent_name == "weight_kg")
   expect_equal(self$traversal_role, "self")
-  expect_true("both" %in% report$references$traversal_role)
+  expect_true("both" %in% get_report_occurrences(report)$traversal_role)
   book <- get_weight_codebook()
   book$definitions$fields$field_annotation[6] <- "@UNKNOWN([symptoms])"
   report <- field_relationship_summary("symptoms", book)
-  candidate <- dplyr::filter(report$references, .data$interpretation == "unclassified")
+  candidate <- dplyr::filter(get_report_occurrences(report), .data$interpretation == "unclassified")
   expect_equal(candidate$traversal_role, "downstream")
-  expect_false("review_notes" %in% report$downstream$item_name)
+  expect_false("review_notes" %in% report$relationships$item_name)
 })
 
 test_that("reference locations preserve character offsets and typed empty matches", {

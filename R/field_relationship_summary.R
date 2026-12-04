@@ -4,11 +4,12 @@
 #'   and locate configuration to inspect before changing a field.
 #' @param field One exact dictionary field name, including checkbox parent names.
 #' @param codebook A codebook returned by [build_codebook()].
-#' @param include_diagnostics Include project-wide interpretation issues as an
+#' @param include_diagnostics Include project-wide interpretation findings as an
 #'   additional `diagnostics` tibble (Project Diagnostics). Default is `FALSE`.
-#' @param include_inspection_log Include every inspected metadata location and
-#'   reference diagnostic as an additional `inspection_log` tibble. Default is
-#'   `FALSE`. This is independent of `include_diagnostics`.
+#' @param include_inspection_log Include the project-wide inventory of metadata
+#'   locations, reference findings, and exclusions as an additional
+#'   `inspection_log` tibble. Default is `FALSE`. This is independent of
+#'   `include_diagnostics`.
 #' @details
 #' A codebook supplies field definitions, expressions, and event/repeat context
 #' needed to interpret references. Build it once to explore several fields
@@ -18,47 +19,99 @@
 #' Use dictionary field names rather than labels or exported checkbox columns.
 #' For example, supply `symptoms`, not `symptoms___fever`.
 #' @returns A list with classes `redcap_field_relationship_summary` and `list`,
-#'   containing seven tibbles by default:
-#' - `field`: the selected field's definition and context.
-#' - `upstream`: fields it references, directly or indirectly.
-#' - `downstream`: fields and project settings that reference it, directly or indirectly.
-#' - `references`: related reference occurrences with original expressions.
-#' - `summary`: explanations grouped by metadata location, expression, and reference interpretation.
-#' - `issues`: interpretation issues in selected or related metadata.
-#' - `coverage`: project-wide source counts, interpretation limits, and exclusions.
+#'   containing four tibbles by default:
+#' - `field` (Field): one row with the selected field's definition and context.
+#'   The viewer shows its columns as **Attribute** and **Value** pairs.
+#' - `relationships` (Relationships): related fields and settings with their
+#'   direction, connection, reference chain, and interpretation note. The
+#'   `related_field_definition` list-column contains the related field's
+#'   dictionary metadata.
+#' - `metadata_references` (Metadata References): grouped references and
+#'   interpretation findings for the selected field and related items. The
+#'   `details` list-column holds technical metadata, chain paths, and individual
+#'   reference occurrences.
+#' - `coverage` (Project Coverage): project-wide source counts, interpretation limits, and exclusions.
 #'
-#' Optional tibbles are `diagnostics` (project-wide interpretation issues, when
+#' Optional tibbles are `diagnostics` (project-wide interpretation findings, when
 #' `include_diagnostics = TRUE`) and `inspection_log` (the full inspection
 #' inventory, when `include_inspection_log = TRUE`).
-#' @section Reading relationships:
-#' Upstream means what the selected field references; downstream means where it
-#' is referenced. Each related item appears once, with its minimum depth and one
-#' representative shortest reference chain. Alternative related references remain
-#' in `references`.
+#' @section Relationships:
+#' Each related item appears once per direction. R and the viewer show the
+#' same columns with these labels:
 #'
-#' `references` has one row per occurrence; `summary` groups occurrences, so their
-#' row counts can differ. Chains describe field-level connections, not continuous
-#' paths through particular events or repeating instances.
+#' - `item_name` (**Item**) is the field name or project setting key.
+#' - `direction` (**Direction**) is `"upstream"` for an input the selected field
+#'   depends on, or `"downstream"` for an item that uses it.
+#' - `item_kind` (**Kind**) is `"field"` or `"project_setting"`.
+#' - `form_name` (**Instrument**) and `field_label` (**Label**) identify the
+#'   instrument and display label of a related field.
+#' - `connection` (**Connection**) is `"direct"` for one reference step or
+#'   `"indirect"` for two or more.
+#' - `reference_chain` (**Reference chain**) shows one shortest path, starting
+#'   with the selected field. Arrows point toward the item that uses the
+#'   reference, including when they point back toward the selected field.
+#' - `interpretation_note` (**Interpretation note**) describes any limits along
+#'   the displayed chain.
+#' - `related_field_definition` (**Related Field Definition**) is a one-row
+#'   table of the related field's dictionary metadata. Expand **Field definition**
+#'   in the viewer. Project settings have an empty definition.
+#'
+#' Chains describe links between fields and settings. Review event, arm, and
+#' repeating-instance context when deciding how a reference applies.
+#' @section Metadata References:
+#' Each row groups matching occurrences in the same metadata location and
+#' expression or records an additional interpretation finding.
+#'
+#' - `entry_type` (**Entry type**) is `"reference"` or `"interpretation_issue"`.
+#' - `dependent_name` (**Metadata item**) is the field or project setting
+#'   containing the expression.
+#' - `metadata_column` (**Metadata location**) identifies where the expression
+#'   appears, such as `field_note` (**Field note**).
+#' - `choice_code` (**Containing choice code**) and `referenced_choice`
+#'   (**Referenced choice**) appear when applicable. See Checkbox references.
+#' - `relationship` (**Relationship type**) identifies the kind of use, such as
+#'   **Calculation** (`calculation_input`). The viewer adds the action tag when present.
+#' - `expression` (**Original expression**) is the original REDCap expression
+#'   or display text.
+#' - `explanation` (**Explanation**) describes the use on a reference row in plain language.
+#' - `occurrence_count` (**Reference occurrences**) counts appearances of the
+#'   matching reference. Additional findings have zero occurrences.
+#' - `interpretation_note` (**Interpretation note**) describes any limit for that row.
+#' - `details` (**Details**) holds supporting metadata and chain paths.
+#'   `path` gives occurrence IDs and `field_path` gives the item names in order.
+#'   Additional findings can include `issue_occurrence_ids` from the inspection.
+#'
+#' Expand **Reference occurrences** in the viewer, or read the `occurrences`
+#' table in the R row's `details`. It gives the text as written, the first and
+#' last character positions (counting from 1), and an `occurrence_id`. IDs are
+#' assigned across the codebook before related occurrences are selected, so
+#' a field's report can contain gaps. Use
+#' `dplyr::bind_rows(purrr::map(report$metadata_references$details, "occurrences"))`
+#' to combine those tables.
 #' @section Interpreting references:
-#' `relationship` identifies the connection type, while `field_matched` records
-#' whether the referenced field exists in the dictionary. `resolution` describes
-#' syntax and qualifier interpretation, not data quality.
+#' A blank **Interpretation note** means the report detected no interpretation
+#' limit for that row. Use the original configuration to verify how expressions
+#' behave in REDCap. Findings covered by reference rows appear in their notes.
+#' Additional findings have their own rows.
 #'
-#' `status_note` appears as **Interpretation note** in the viewer. It explains
-#' unresolved, context-dependent, or unclassified references. A blank note means
-#' no interpretation limit was detected; it does not validate the configuration.
-#' Notes apply to individual occurrences in `references`, grouped evidence in
-#' `summary`, and the displayed chain in `upstream` and `downstream`. In `issues`
-#' and `diagnostics`, they explain issues at metadata locations.
+#' In Metadata References `details`, `field_matched` records whether the field
+#' exists in the dictionary. The `resolution` value is `"resolved"` when the
+#' field and supported qualifiers were identified, `"context_dependent"` when
+#' event or repeating-instance context is needed or event mapping is unavailable,
+#' `"unresolved"` when a field or qualifier could not be interpreted or a
+#' checked constraint failed, or
+#' `"unclassified"` for syntax or action-tag behavior the parser cannot interpret.
 #'
 #' Known field references remain linked when qualifiers need interpretation.
 #' Unknown fields and unsupported annotation candidates do not create traversable
-#' links; their evidence remains available in interpretation issues.
+#' links; Metadata References retains the relevant interpretation findings.
 #' @section Checkbox references:
 #' The report includes whole-checkbox and individual-option references.
-#' `reference_choice` and `reference_choice_label` identify the referenced option.
-#' `choice_code` identifies the containing choice label when an expression occurs
-#' in a choice label; it is not the referenced option.
+#' `referenced_choice` displays the referenced option's code and label.
+#' Find the respective raw values `reference_choice` and `reference_choice_label`
+#' in `details`. `choice_code` identifies the choice label containing the
+#' expression. The table includes each choice column when at least one row
+#' supplies its value.
 #' @section Inspection scope:
 #' Inspected sources include branching logic, calculations, supported field
 #' annotations, piping, embedding, and the custom record label. The report does
@@ -67,15 +120,122 @@
 #' alerts and external scripts, may contain additional uses.
 #'
 #' `coverage` and optional `diagnostics` describe the entire project and are
-#' identical for every field using the same codebook. `issues` retains details
-#' relevant to the selected field and related items. The optional flags control
+#' identical for every field using the same codebook. Metadata References keeps
+#' findings for the selected field and related items. The optional flags control
 #' returned detail, not analysis or API calls.
+#' @section Project Coverage:
+#' `coverage` has the same columns as **Project Coverage** in the viewer.
+#'
+#' - `scope` (**Scope**): `"sources"` (**Project sources**) for counts by
+#'   supported metadata source, `"project_notes"` (**Project interpretation
+#'   limits**) for project-wide findings when present, or `"boundaries"`
+#'   (**Excluded configuration**) for settings outside the inspection.
+#' - `metadata_column` (**Metadata source**): a source such as `branching_logic` or `choice_label`.
+#'   This is missing for rows that apply across sources.
+#' - `status` (**Status**): for a source, `"available"`, `"partially_available"`, or
+#'   `"unavailable"` means the codebook supplied metadata at all, some, or none
+#'   of its locations. Blank values still count as available. The other statuses
+#'   are `"interpretation_limits"` for project-wide findings and
+#'   `"not_inspected"` for excluded configuration.
+#' - `location_count` (**Metadata locations**): number of locations for that source, including unavailable
+#'   locations, or number of distinct affected locations on the interpretation
+#'   limits row.
+#' - `available_count` (**Available locations**): number of locations supplied by the codebook, including
+#'   blanks.
+#' - `expression_count` (**Nonblank expressions**): number of available locations with nonblank text
+#'   inspected for references.
+#' - `reference_count` (**Reference occurrences**): number of reference occurrences extracted from a source,
+#'   or number of occurrences with interpretation limits on that rollup row.
+#'   A location can have an interpretation limit without an extracted reference.
+#' - `note` (**Explanation**): explains a source's limited availability, project interpretation
+#'   limits, or the excluded configuration.
+#'
+#' The counts are `NA` where they do not apply. The interpretation limits row
+#' counts locations and occurrences already covered by the source rows.
+#' Definitions and parser versions are available in `inspection_log`.
+#' @section Project Diagnostics:
+#' Request `include_diagnostics = TRUE` to see interpretation findings across
+#' the project, including metadata unrelated to the selected field. Each row
+#' groups findings at one metadata location with the same interpretation status.
+#' The R table and viewer share five overview columns:
+#'
+#' - `dependent_name` (**Metadata item**): the field or project setting containing the expression.
+#' - `metadata_column` (**Metadata location**): where the expression appears.
+#' - `choice_code` (**Containing choice code**): the option whose label contains
+#'   the expression, when applicable.
+#' - `expression` (**Original expression**): the original metadata text.
+#' - `interpretation_note` (**Interpretation note**): what limited interpretation.
+#'
+#' The `details` list-column (expand **Technical details** in **Details**)
+#' contains `source_id` (metadata location ID), `dependent_kind` (field or project
+#' setting), `status` (interpretation category), and `occurrence_ids` (IDs of
+#' extracted references with that finding). Use the IDs to look up entries in
+#' the optional `inspection_log`. An issue in the expression itself, such as
+#' unmatched brackets, can have an empty `occurrence_ids` vector.
+#' @section Full Inspection Log:
+#' Request `include_inspection_log = TRUE` for the project-wide log. The
+#' `inspection_log` tibble and the viewer's **Full Inspection Log** show the
+#' same columns and rows.
+#'
+#' - `source_id`: ID of a metadata location. The source row and its reference
+#'   findings share this ID.
+#' - `dependent_kind`: `"field"`, `"project_setting"`, or `"configuration"`
+#'   for an excluded configuration category.
+#' - `dependent_name`: name of the field, project setting, or excluded category.
+#' - `metadata_column`: key for the metadata location, such as `field_note`
+#'   or `choice_label`.
+#' - `choice_code`: code of the choice whose label supplies the text,
+#'   when the location is a choice label.
+#' - `expression`: original text at the location. A reference row repeats
+#'   the full source text.
+#' - `context`: parser mode for a source (for example, `"annotation"` or
+#'   `"text"`), relationship type for a reference (for example,
+#'   `"displayed_value"`), or `"unsupported"` for excluded configuration.
+#' - `available`: whether the codebook supplied the metadata. Blank values
+#'   count as available. Excluded configuration rows use `FALSE`.
+#' - `reference_count`: total extracted occurrences for a source, including
+#'   occurrences with findings. A reference row counts one of those
+#'   occurrences. Excluded configuration rows count zero.
+#' - `status`: source outcome, reference interpretation outcome, or exclusion.
+#'   Source outcomes are `"blank"`, `"unavailable"`, `"inspected"`,
+#'   `"unclassified"`, and `"not_inspected"`. Reference outcomes are
+#'   `"unresolved"`, `"unclassified"`, and `"context_dependent"`.
+#'   Excluded configuration is `"not_inspected"`. The status `"inspected"`
+#'   means the source was scanned for references. Its reference rows can
+#'   still record individual interpretation limits.
+#' - `detail`: explanation of the outcome or exclusion.
+#' - `occurrence_id`: ID of the individual extracted reference on a reference row.
+#' - `row_kind`: `"source"` for a retained metadata location, `"reference"`
+#'   for an extracted occurrence with a finding, or `"scope"` for excluded
+#'   configuration.
+#' - `definitions_version`: schema version of the codebook's retained definitions.
+#' - `parser_version`: version of the relationship parser that produced the log.
+#'
+#' Values are missing where a column does not apply. Use the `source_id` and
+#' `occurrence_ids` from `diagnostics$details` in the same report to trace a
+#' finding. The example below looks up the source and reference rows for the
+#' `retired_weight` finding in `mock_codebook`.
 #' @seealso [build_codebook()], [view_field_relationship_summary()],
 #'   [save_field_relationship_summary()]
 #' @examples
-#' relationships <- field_relationship_summary("weight_kg", mock_codebook)
-#' relationships
-#' relationships$summary
+#' report <- field_relationship_summary("weight_kg", mock_codebook)
+#' report$relationships |>
+#'   dplyr::select(item_name, direction, connection)
+#' report$metadata_references |>
+#'   dplyr::filter(dependent_name %in% c("bmi", "weight_review")) |>
+#'   dplyr::select(dependent_name, expression)
+#' dplyr::bind_rows(purrr::map(report$metadata_references$details, "occurrences"))
+#'
+#' review <- field_relationship_summary(
+#'   "age", mock_codebook,
+#'   include_diagnostics = TRUE, include_inspection_log = TRUE
+#' )
+#' finding <- review$diagnostics |>
+#'   dplyr::filter(dependent_name == "diagnostic_example", metadata_column == "field_note")
+#' ids <- finding$details[[1]]
+#' review$inspection_log |>
+#'   dplyr::filter(source_id == ids$source_id, row_kind == "source" | occurrence_id %in% ids$occurrence_ids) |>
+#'   dplyr::select(row_kind, source_id, occurrence_id, reference_count, status, detail)
 #' @export
 field_relationship_summary <- function(field, codebook, include_diagnostics = FALSE, include_inspection_log = FALSE) {
   get_validate_relationship_input(field, codebook, include_diagnostics, include_inspection_log)
@@ -108,21 +268,25 @@ field_relationship_summary <- function(field, codebook, include_diagnostics = FA
     upstream_edges[upstream_edges | downstream_edges | direct] ~ "upstream",
     TRUE ~ "downstream"
   )
-  related$status_note <- get_relationship_status_note(related$resolution, related$reason)
+  related$interpretation_note <- get_relationship_interpretation_note(related$resolution, related$reason)
   related$direct <- related$source_field %in% field |
     (related$dependent_kind == "field" & related$dependent_name == field)
-  report <- list(
-    field = get_relationship_definitions(codebook, field),
-    upstream = get_relationship_items(codebook, upstream, references, "upstream"),
-    references = related,
-    downstream = get_relationship_items(codebook, downstream, references, "downstream"),
-    summary = get_relationship_explanations(field, related, upstream, downstream)
+  items <- bind_rows(
+    get_relationship_items(codebook, upstream, references, "upstream"),
+    get_relationship_items(codebook, downstream, references, "downstream")
   )
+  explanations <- get_relationship_explanations(field, related, upstream, downstream)
   inspection_log <- get_relationship_inspection_log(sources, references, codebook)
   diagnostics <- get_relationship_diagnostics(inspection_log)
-  report$issues <- get_relationship_issues(diagnostics, report)
-  report$coverage <- get_relationship_coverage(inspection_log)
-  if (include_diagnostics) report$diagnostics <- diagnostics
+  issues <- get_relationship_issues(diagnostics, field, items, related$occurrence_id)
+  grouped <- get_relationship_metadata_references(explanations, related)
+  report <- list(
+    field = get_relationship_definitions(codebook, field),
+    relationships = items,
+    metadata_references = get_metadata_reference_table(get_metadata_references_with_issues(grouped, issues)),
+    coverage = get_relationship_coverage(inspection_log)
+  )
+  if (include_diagnostics) report$diagnostics <- get_relationship_diagnostics_table(diagnostics)
   if (include_inspection_log) report$inspection_log <- inspection_log
   class(report) <- c("redcap_field_relationship_summary", "list")
   report
@@ -169,30 +333,110 @@ get_validate_relationship_input <- function(field, codebook, include_diagnostics
 
 #' @export
 print.redcap_field_relationship_summary <- function(x, ...) {
+  report <- get_current_relationship_report(x)
+  items <- report$relationships
+  references <- report$metadata_references
   cat("<REDCap field relationships>\n")
-  cat("Field: ", x$field$field_name, " (", x$field$form_name, ")\n", sep = "")
-  cat("Upstream: ", nrow(x$upstream), if (nrow(x$upstream) == 1) " item\n" else " items\n", sep = "")
-  direct <- sum(x$downstream$depth == 1)
-  indirect <- sum(x$downstream$depth > 1)
-  cat("Downstream: ", direct, " direct ", if (direct == 1) "item" else "items",
+  cat("Field: ", report$field$field_name, " (", report$field$form_name, ")\n", sep = "")
+  cat("Relationships: ", nrow(items), if (nrow(items) == 1L) " row\n" else " rows\n", sep = "")
+  upstream <- sum(items$direction == "upstream")
+  cat("  Upstream: ", upstream, if (upstream == 1) " item\n" else " items\n", sep = "")
+  direct <- sum(items$direction == "downstream" & items$connection == "direct")
+  indirect <- sum(items$direction == "downstream" & items$connection == "indirect")
+  cat("  Downstream: ", direct, " direct ", if (direct == 1) "item" else "items",
     ", ", indirect, " indirect ", if (indirect == 1) "item\n" else "items\n",
     sep = ""
   )
-  if (nrow(x$references) == 0) {
-    cat("No references to ", x$field$field_name, " were found in the inspected metadata.\n", sep = "")
+  reference_rows <- nrow(references)
+  occurrences <- sum(references$occurrence_count)
+  cat("Metadata References: ", reference_rows, if (reference_rows == 1L) " row, " else " rows, ",
+    occurrences, if (occurrences == 1L) " occurrence\n" else " occurrences\n",
+    sep = ""
+  )
+  if (occurrences == 0L) {
+    cat("No references to ", report$field$field_name, " were found in the inspected metadata.\n", sep = "")
   } else {
-    cat("Reference occurrences across returned chains: ", nrow(x$references), "\n", sep = "")
-    types <- x$references |>
-      count(.data$relationship)
-    cat(paste(get_relationship_type_label(types$relationship), types$n, sep = ": ", collapse = "; "), "\n", sep = "")
+    types <- references |>
+      filter(.data$entry_type == "reference") |>
+      count(.data$relationship, wt = .data$occurrence_count)
+    cat("  ", paste(get_relationship_type_label(types$relationship), types$n, sep = ": ", collapse = "; "), "\n", sep = "")
   }
-  cat("Interpretation issues: ", n_distinct(x$issues$source_id), " related metadata locations (see issues).\n", sep = "")
-  cat("Project Coverage: project-wide metadata inspection; see coverage for sources and exclusions.\n")
-  cat("Indirect connections are reference chains, not predictions of value or behavior changes.\n")
-  if (any(x$coverage$scope == "project_notes")) {
-    cat("Project interpretation limits are summarized in coverage.\n")
+  coverage <- report$coverage
+  source_rows <- coverage$scope == "sources"
+  cat("Project Coverage: ", sum(coverage$available_count[source_rows]), " of ", sum(coverage$location_count[source_rows]),
+    " supported metadata locations available.",
+    sep = ""
+  )
+  issue_locations <- sum(coverage$location_count[coverage$scope == "project_notes"])
+  if (issue_locations > 0L) {
+    cat(" ", issue_locations, if (issue_locations == 1L) " location has" else " locations have", " interpretation limits.", sep = "")
+  }
+  cat("\n")
+  if (!is.null(report$diagnostics)) {
+    diagnostic_rows <- nrow(report$diagnostics)
+    cat("Project Diagnostics: ", diagnostic_rows, if (diagnostic_rows == 1L) " row\n" else " rows\n", sep = "")
+  }
+  if (!is.null(report$inspection_log)) {
+    log_rows <- nrow(report$inspection_log)
+    cat("Full Inspection Log: ", log_rows, if (log_rows == 1L) " row\n" else " rows\n", sep = "")
   }
   invisible(x)
+}
+
+#' @title Read saved relationship reports in the current layout
+#' @description Consolidates tables from earlier reports for printing and viewing.
+#' @param report A field relationship report.
+#' @returns A report with the current table layouts.
+#' @noRd
+get_current_relationship_report <- function(report) {
+  if (is.null(report$relationships)) {
+    report$relationships <- bind_rows(upstream = report$upstream, downstream = report$downstream, .id = "direction")
+    report$metadata_references <- get_relationship_metadata_references(report$summary, report$references)
+    report[c("upstream", "downstream", "summary", "references")] <- NULL
+  } else if ("reference_evidence" %in% names(report)) {
+    names(report)[names(report) == "reference_evidence"] <- "metadata_references"
+  }
+  if ("depth" %in% names(report$relationships)) {
+    items <- report$relationships
+    chain_columns <- c(
+      "direction", "item_kind", "item_name", "depth", "connection", "path",
+      "field_path", "relationship_types", "status_note", "reference_chain"
+    )
+    definitions <- select(items, -all_of(chain_columns))
+    items <- select(items, all_of(chain_columns))
+    items$interpretation_note <- items$status_note
+    report$relationships <- get_relationship_table(items, definitions)
+  } else if ("details" %in% names(report$relationships)) {
+    items <- report$relationships
+    if (nrow(items) > 0L && !is.data.frame(items$details[[1]])) {
+      items$details <- map(items$details, "definition")
+    }
+    names(items)[names(items) == "details"] <- "related_field_definition"
+    report$relationships <- items
+  }
+  if ("status_note" %in% names(report$metadata_references)) {
+    rename_note <- function(table) {
+      names(table)[names(table) == "status_note"] <- "interpretation_note"
+      table
+    }
+    tables <- intersect(c("relationships", "metadata_references", "issues", "diagnostics"), names(report))
+    report[tables] <- map(report[tables], rename_note)
+    report$metadata_references$occurrences <- map(report$metadata_references$occurrences, rename_note)
+  }
+  if ("issues" %in% names(report)) {
+    report$metadata_references <- get_metadata_references_with_issues(report$metadata_references, report$issues)
+    report$issues <- NULL
+  }
+  if ("occurrences" %in% names(report$metadata_references)) {
+    report$metadata_references <- get_metadata_reference_table(report$metadata_references)
+  }
+  if (!"available_count" %in% names(report$coverage)) {
+    report$coverage <- get_current_project_coverage(report$coverage)
+  }
+  if (!is.null(report$diagnostics) && !"details" %in% names(report$diagnostics)) {
+    report$diagnostics <- get_relationship_diagnostics_table(report$diagnostics)
+  }
+  report
 }
 
 #' @title Traverse field references in one direction
@@ -241,16 +485,11 @@ get_relationship_items <- function(codebook, traversal, references, direction) {
   name <- str_remove(traversal$node, "^[^:]+:")
   definition <- get_relationship_definitions(codebook, ifelse(kind == "field", name, NA_character_))
   out <- tibble(
-    item_kind = kind, item_name = name, depth = traversal$depth,
-    connection = if_else(traversal$depth == 1, "direct", "indirect"),
-    path = traversal$path, field_path = traversal$field_path
+    direction = direction, item_kind = kind, item_name = name,
+    connection = if_else(traversal$depth == 1, "direct", "indirect")
   )
-  out$relationship_types <- map_chr(traversal$path, \(path) {
-    rows <- references[match(path, references$occurrence_id), ]
-    paste(unique(get_relationship_type_label(rows$relationship, rows$action_tag)), collapse = "; ")
-  })
-  out$status_note <- map_chr(traversal$path, \(path) {
-    notes <- get_relationship_status_note(
+  out$interpretation_note <- map_chr(traversal$path, \(path) {
+    notes <- get_relationship_interpretation_note(
       references$resolution[match(path, references$occurrence_id)],
       references$reason[match(path, references$occurrence_id)]
     )
@@ -260,8 +499,66 @@ get_relationship_items <- function(codebook, traversal, references, direction) {
     traversal$field_path, traversal$path,
     \(fields, path) get_relationship_chain(fields, path, references, direction)
   )
-  for (column in names(definition)) out[[column]] <- definition[[column]]
-  out
+  get_relationship_table(out, definition)
+}
+
+#' @title Align relationship overview columns and related metadata
+#' @description Nests the complete related field definition.
+#' @param items Relationship overview rows.
+#' @param definitions Dictionary definitions aligned with the relationship rows.
+#' @returns The relationship table shown in R and the viewer.
+#' @noRd
+get_relationship_table <- function(items, definitions) {
+  tibble(
+    item_name = items$item_name,
+    direction = items$direction,
+    item_kind = items$item_kind,
+    form_name = definitions$form_name,
+    field_label = definitions$field_label,
+    connection = items$connection,
+    reference_chain = items$reference_chain,
+    interpretation_note = items$interpretation_note,
+    related_field_definition = map(seq_len(nrow(items)), \(i) {
+      definitions[if (items$item_kind[[i]] == "field") i else integer(), ]
+    })
+  )
+}
+
+#' @title Attach exact occurrences to grouped metadata references
+#' @description Nests original occurrence records inside each grouped explanation.
+#' @param explanations Grouped explanations with the supporting occurrence IDs.
+#' @param references Individual reference records.
+#' @returns A metadata references tibble with nested occurrence records.
+#' @noRd
+get_relationship_metadata_references <- function(explanations, references) {
+  ids <- explanations$occurrence_ids
+  rows <- split(
+    match(unlist(ids, use.names = FALSE), references$occurrence_id),
+    rep.int(seq_along(ids), lengths(ids))
+  )
+  explanations$occurrences <- map(unname(rows), \(index) references[index, ])
+  select(explanations, -"occurrence_ids")
+}
+
+#' @title Align metadata reference overview columns with the viewer
+#' @description Keeps technical fields and individual occurrences in a details list-column.
+#' @param references Grouped metadata references and interpretation findings.
+#' @returns Metadata references with overview columns in display order.
+#' @noRd
+get_metadata_reference_table <- function(references) {
+  references$referenced_choice <- get_relationship_choice_reference(
+    references$source_field, references$reference_choice, references$reference_choice_label
+  )
+  overview <- c(
+    "entry_type", "dependent_name", "metadata_column",
+    if (any(!get_is_missing(references$choice_code))) "choice_code",
+    if (any(!get_is_missing(references$referenced_choice))) "referenced_choice",
+    "relationship", "expression", "explanation", "occurrence_count", "interpretation_note"
+  )
+  technical <- select(references, all_of(setdiff(names(references), c(overview, "referenced_choice"))))
+  result <- select(references, all_of(overview))
+  result$details <- map(seq_len(nrow(references)), \(i) map(technical, \(column) column[[i]]))
+  result
 }
 
 #' @title Retrieve definitions with event and instrument display context
@@ -344,7 +641,7 @@ get_relationship_explanations <- function(field, references, upstream, downstrea
     last <- if (incoming) out$source_field[[i]] else out$dependent_name[[i]]
     list(path = c(prefix, out$occurrence_ids[[i]][1]), field_path = c(names, last))
   })
-  out$status_note <- get_relationship_status_note(out$resolution, out$reason)
+  out$interpretation_note <- get_relationship_interpretation_note(out$resolution, out$reason)
   out$path <- map(paths, "path")
   out$field_path <- map(paths, "field_path")
   out$reference_chain <- map_chr(seq_len(nrow(out)), \(i) {
@@ -389,7 +686,7 @@ get_relationship_type_label <- function(relationship, action_tag = NA_character_
     calculation_input = "Calculation", visibility_condition = "Branching logic",
     displayed_value = "Piping", initial_value = "Default value",
     annotation_condition = "Action-tag condition", embedded_field = "Field embedding",
-    unclassified = "Unknown relationship type"
+    unclassified = "Unclassified reference"
   )
   action_tag <- rep_len(action_tag, length(relationship))
   label <- unname(labels[relationship])
@@ -403,7 +700,7 @@ get_relationship_type_label <- function(relationship, action_tag = NA_character_
 #' @param reason Source or qualifier interpretation details.
 #' @returns Character notes, blank for resolved references.
 #' @noRd
-get_relationship_status_note <- function(resolution, reason) {
+get_relationship_interpretation_note <- function(resolution, reason) {
   label <- case_when(
     resolution == "context_dependent" ~ "Context dependent",
     resolution == "unresolved" ~ "Unresolved reference",

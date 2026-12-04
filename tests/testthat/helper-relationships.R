@@ -1,3 +1,18 @@
+get_report_occurrences <- function(report) {
+  dplyr::bind_rows(purrr::map(report$metadata_references$details, "occurrences")) |>
+    dplyr::arrange(.data$occurrence_id)
+}
+
+get_legacy_flat_references <- function(data) {
+  list_columns <- c("path", "field_path", "occurrences", "issue_occurrence_ids")
+  technical <- purrr::map(data$details, \(detail) {
+    detail[list_columns] <- purrr::map(detail[list_columns], list)
+    detail
+  }) |>
+    dplyr::bind_rows()
+  dplyr::bind_cols(dplyr::select(data, -"details", -dplyr::any_of("referenced_choice")), technical)
+}
+
 get_weight_codebook <- function() {
   metadata <- tibble::tibble(
     field_name = c(

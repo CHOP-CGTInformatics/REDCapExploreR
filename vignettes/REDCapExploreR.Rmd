@@ -131,29 +131,18 @@ save_codebook(codebook, file = "path.html")
 
 ## Field relationships
 
-A codebook supplies definitions and event/repeat context for a field name. Build
-it once to explore several fields without additional API calls or record exports.
+Use a codebook to find the REDCap settings to review before changing a field.
+In the bundled example, `bmi` uses `weight_kg` in a calculation, and
+`weight_review` uses `bmi` in its branching logic.
 
-```{r field-relationships}
-relationships <- field_relationship_summary("weight_kg", mock_codebook)
-relationships
-relationships$upstream
-relationships$downstream
+```{r field-relationships, eval=FALSE}
+report <- field_relationship_summary("weight_kg", mock_codebook)
+view_field_relationship_summary(report)
 ```
 
-`relationships$references` preserves expressions and source locations, while
-`relationships$issues` retains related interpretation issues and their evidence.
-`relationships$coverage` summarizes all project-wide inspection limits and
-exclusions, independently of the selected field. The viewer
-uses the same Upstream, Downstream, Summary, and Project Coverage terms and shows every
-reference by default. The bundled codebook includes metadata-only examples of
-indirect paths, annotations, and interpretation notes around `weight_kg`.
-Use `include_diagnostics = TRUE` to include Project Diagnostics, a project-wide
-interpretation issue table. Request `include_inspection_log = TRUE` separately
-for the full inventory of inspected locations, including blanks. Use
-`view_field_relationship_summary()` to explore the report and
-`save_field_relationship_summary()` to save a standalone HTML viewer. See
-[Exploring Field Relationships](field-relationships.html) for details.
+See [Exploring Field Relationships](field-relationships.html) for the reference
+chain, original expressions, and guidance on interpreting the report. Reuse the
+same codebook to explore other fields without additional API calls.
 
 ## Record status dashboard
 

@@ -64,39 +64,82 @@ assumptions.
 
 ## Field relationships
 
-A codebook supplies field definitions, expressions, and event/repeat
-context. Build it once to explore several fields without additional API
-calls or record exports:
+What does `weight_kg` depend on, and where does REDCap use it? Try
+`field_relationship_summary()` with the bundled codebook to find
+settings to review before changing the field. The example runs offline
+on project metadata.
 
 ``` r
 library(REDCapExploreR)
-relationships <- field_relationship_summary("weight_kg", mock_codebook)
-relationships
-#> <REDCap field relationships>
-#> Field: weight_kg (follow_up)
-#> Upstream: 1 item
-#> Downstream: 6 direct items, 1 indirect item
-#> Reference occurrences across returned chains: 12
-#> Action-tag condition: 1; Calculation: 1; Piping: 4; Field embedding: 1; Default value: 3; Unknown relationship type: 1; Branching logic: 1
-#> Interpretation issues: 3 related metadata locations (see issues).
-#> Project Coverage: project-wide metadata inspection; see coverage for sources and exclusions.
-#> Indirect connections are reference chains, not predictions of value or behavior changes.
-#> Project interpretation limits are summarized in coverage.
+report <- field_relationship_summary("weight_kg", mock_codebook)
+report$relationships |>
+  dplyr::select(item_name, direction, connection) |>
+  knitr::kable(col.names = c("Item", "Direction", "Connection"))
 ```
 
-Use `relationships$references` for original expressions and
-`relationships$issues` for related interpretation issues and
-`relationships$coverage` for project-wide inspection scope, identical
-for every field summarized from the same codebook. The viewer uses the
-same Upstream, Downstream, Summary, and Project Coverage terms and shows
-all references by default. The bundled codebook includes indirect paths,
-annotations, and interpretation notes around `weight_kg`. Request
-`include_diagnostics = TRUE` when constructing the report to include
-Project Diagnostics: interpretation issues across the entire project.
-Request `include_inspection_log = TRUE` separately for the exhaustive
-inspection log, including blank and unavailable locations. View and save
-with `view_field_relationship_summary()` and
-`save_field_relationship_summary()`.
+| Item                | Direction  | Connection |
+|:--------------------|:-----------|:-----------|
+| baseline_weight_kg  | upstream   | direct     |
+| bmi                 | downstream | direct     |
+| visit_summary       | downstream | direct     |
+| starting_weight     | downstream | direct     |
+| weight_at_entry     | downstream | direct     |
+| diagnostic_example  | downstream | direct     |
+| custom_record_label | downstream | direct     |
+| weight_review       | downstream | indirect   |
+
+- **Upstream (1).** The `@DEFAULT` action tag on `weight_kg` reads from
+  `baseline_weight_kg`.
+- **Direct downstream (6).** `bmi` uses weight in its calculation.
+  `starting_weight` and `weight_at_entry` use it in action tags.
+  `visit_summary` displays and embeds it. `diagnostic_example` and the
+  `custom_record_label` project setting use it in display text.
+- **Indirect downstream (1).** The branching logic on `weight_review`
+  reads `bmi`, which in turn uses `weight_kg`.
+
+**Conceptual guide.** The diagram illustrates one path through the
+bundled example. The function returns a list of R tables.
+
+<img src="man/figures/field-relationship-chain.png" width="380"
+  alt="Selected references around weight_kg. The upstream field baseline_weight_kg supplies its default. The bmi calculation is a direct downstream use, and weight_review uses bmi in branching logic, an indirect downstream use." />
+
+`report$relationships` contains the same overview columns as the
+viewer’s **Relationships** table. Expand **Field definition** in the
+viewer’s **Related Field Definition** column or use
+`related_field_definition` in R.
+
+Use **Metadata References** (`report$metadata_references`) to see the
+original expressions behind the diagram’s downstream path. The BMI
+calculation uses `[weight_kg]` directly, and the branching logic on
+`weight_review` uses `[bmi]`.
+
+``` r
+report$metadata_references |>
+  dplyr::filter(dependent_name %in% c("bmi", "weight_review")) |>
+  dplyr::select(dependent_name, expression) |>
+  knitr::kable(col.names = c("Metadata item", "Original expression"))
+```
+
+| Metadata item | Original expression                   |
+|:--------------|:--------------------------------------|
+| bmi           | \[weight_kg\] / (\[height_cm\]/100)^2 |
+| weight_review | \[bmi\] \> 30                         |
+
+An occurrence is one appearance of a reference. The `visit_summary`
+field note contains `[weight_kg]` twice, so **Reference occurrences**
+shows **2 occurrences**. Expand the count in the viewer or read the
+row’s `details$occurrences` in R.
+
+Use `view_field_relationship_summary(report)` to browse the report.
+**Field** (`report$field`) describes the selected field. **Project
+Coverage** (`report$coverage`) summarizes the metadata available across
+the codebook and counts locations with interpretation limits. Request
+**Project Diagnostics** (`report$diagnostics`) with
+`include_diagnostics = TRUE` to see those findings, or **Full Inspection
+Log** (`report$inspection_log`) with `include_inspection_log = TRUE` to
+trace individual metadata locations. See the [field relationships
+article](https://chop-cgtinformatics.github.io/REDCapExploreR/articles/field-relationships.html)
+for the full walkthrough.
 
 ## Collaboration
 
