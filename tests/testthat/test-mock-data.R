@@ -16,6 +16,16 @@ test_that("mock codebook is consistent with its extended metadata", {
   expect_equal(rebuilt[tables], mock_codebook[tables])
 })
 
+test_that("mock codebook demonstrates a repeated reference in one expression", {
+  report <- field_relationship_summary("weight_kg", mock_codebook)
+  evidence <- report$metadata_references |>
+    dplyr::filter(.data$dependent_name == "visit_summary", .data$metadata_column == "field_note")
+  expect_equal(evidence$occurrence_count, 2L)
+  occurrences <- evidence$details[[1]]$occurrences
+  expect_equal(occurrences$reference_text, rep("[weight_kg]", 2L))
+  expect_equal(length(unique(occurrences$start)), 2L)
+})
+
 test_that("mock quality report reflects current quality-report logic", {
   project <- REDCapExploreR:::get_quality_project_data(mock_redcap_project)
 

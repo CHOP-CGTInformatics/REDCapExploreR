@@ -911,7 +911,7 @@ get_metadata_viewer_sections <- function(tables, page_length, viewer_id, project
             get_codebook_empty_message(section_id)
           )
         } else {
-          get_metadata_datatable(data, page_length)
+          get_metadata_datatable(data, page_length, section$html_columns)
         }
       )
     )
@@ -1051,14 +1051,14 @@ get_codebook_viewer_cell <- function(value) {
   as.character(value)
 }
 
-get_metadata_datatable <- function(data, page_length) {
+get_metadata_datatable <- function(data, page_length, html_columns = NULL) {
   options <- list(pageLength = as.integer(page_length), scrollX = TRUE)
   datatable(
     data,
     filter = "top",
     class = "display compact stripe hover redcap-codebook-table",
     rownames = FALSE,
-    escape = TRUE,
+    escape = setdiff(names(data), html_columns),
     options = options
   )
 }
