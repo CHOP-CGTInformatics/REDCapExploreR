@@ -12,7 +12,7 @@
 <link rel="manifest" href="../site.webmanifest">
 <script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
-<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Fira_Code-0.4.10/font.css" rel="stylesheet">
+<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Fira_Code-0.5.0/font.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Getting Started with REDCapExploreR">
@@ -220,69 +220,17 @@ reference</a> for output details and the available viewing options.</p>
 <div class="section level2">
 <h2 id="field-relationships">Field relationships<a class="anchor" aria-label="anchor" href="#field-relationships"></a>
 </h2>
-<p>A codebook supplies definitions and event/repeat context for a field
-name. Build it once to explore several fields without additional API
-calls or record exports.</p>
+<p>Use a codebook to find the REDCap settings to review before changing
+a field. In the bundled example, <code>bmi</code> uses
+<code>weight_kg</code> in a calculation, and <code>weight_review</code>
+uses <code>bmi</code> in its branching logic.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">relationships</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/field_relationship_summary.html">field_relationship_summary</a></span><span class="op">(</span><span class="st">"weight_kg"</span>, <span class="va">mock_codebook</span><span class="op">)</span></span>
-<span><span class="va">relationships</span></span>
-<span><span class="co">#&gt; &lt;REDCap field relationships&gt;</span></span>
-<span><span class="co">#&gt; Field: weight_kg (follow_up)</span></span>
-<span><span class="co">#&gt; Upstream: 1 item</span></span>
-<span><span class="co">#&gt; Downstream: 6 direct items, 1 indirect item</span></span>
-<span><span class="co">#&gt; Reference occurrences across returned chains: 12</span></span>
-<span><span class="co">#&gt; Action-tag condition: 1; Calculation: 1; Piping: 4; Field embedding: 1; Default value: 3; Unknown relationship type: 1; Branching logic: 1</span></span>
-<span><span class="co">#&gt; Interpretation issues: 3 related metadata locations (see issues).</span></span>
-<span><span class="co">#&gt; Project Coverage: project-wide metadata inspection; see coverage for sources and exclusions.</span></span>
-<span><span class="co">#&gt; Indirect connections are reference chains, not predictions of value or behavior changes.</span></span>
-<span><span class="co">#&gt; Project interpretation limits are summarized in coverage.</span></span>
-<span><span class="va">relationships</span><span class="op">$</span><span class="va">upstream</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 27</span></span></span>
-<span><span class="co">#&gt;   item_kind item_name       depth connection path  field_path relationship_types</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;lis&gt;</span> <span style="color: #949494; font-style: italic;">&lt;list&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>             </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> field     baseline_weigh…     1 direct     <span style="color: #949494;">&lt;int&gt;</span> <span style="color: #949494;">&lt;chr [2]&gt;</span>  Default value (@D…</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 20 more variables: status_note &lt;chr&gt;, reference_chain &lt;chr&gt;,</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;">#   field_name &lt;chr&gt;, form_name &lt;chr&gt;, field_type &lt;chr&gt;, field_label &lt;chr&gt;,</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;">#   select_choices_or_calculations &lt;chr&gt;,</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;">#   text_validation_type_or_show_slider_number &lt;chr&gt;,</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;">#   text_validation_min &lt;dbl&gt;, text_validation_max &lt;dbl&gt;, required_field &lt;lgl&gt;,</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;">#   branching_logic &lt;chr&gt;, identifier &lt;chr&gt;, field_annotation &lt;chr&gt;,</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;">#   field_note &lt;chr&gt;, section_header &lt;chr&gt;, form_label &lt;chr&gt;, …</span></span></span>
-<span><span class="va">relationships</span><span class="op">$</span><span class="va">downstream</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 7 × 27</span></span></span>
-<span><span class="co">#&gt;   item_kind       item_name depth connection path  field_path relationship_types</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;lis&gt;</span> <span style="color: #949494; font-style: italic;">&lt;list&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>             </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> field           bmi           1 direct     <span style="color: #949494;">&lt;int&gt;</span> <span style="color: #949494;">&lt;chr [2]&gt;</span>  Calculation       </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> field           visit_su…     1 direct     <span style="color: #949494;">&lt;int&gt;</span> <span style="color: #949494;">&lt;chr [2]&gt;</span>  Piping            </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> field           starting…     1 direct     <span style="color: #949494;">&lt;int&gt;</span> <span style="color: #949494;">&lt;chr [2]&gt;</span>  Action-tag condit…</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> field           weight_a…     1 direct     <span style="color: #949494;">&lt;int&gt;</span> <span style="color: #949494;">&lt;chr [2]&gt;</span>  Default value (@D…</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> field           diagnost…     1 direct     <span style="color: #949494;">&lt;int&gt;</span> <span style="color: #949494;">&lt;chr [2]&gt;</span>  Piping            </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> project_setting custom_r…     1 direct     <span style="color: #949494;">&lt;int&gt;</span> <span style="color: #949494;">&lt;chr [2]&gt;</span>  Piping            </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">7</span> field           weight_r…     2 indirect   <span style="color: #949494;">&lt;int&gt;</span> <span style="color: #949494;">&lt;chr [3]&gt;</span>  Calculation; Bran…</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 20 more variables: status_note &lt;chr&gt;, reference_chain &lt;chr&gt;,</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;">#   field_name &lt;chr&gt;, form_name &lt;chr&gt;, field_type &lt;chr&gt;, field_label &lt;chr&gt;,</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;">#   select_choices_or_calculations &lt;chr&gt;,</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;">#   text_validation_type_or_show_slider_number &lt;chr&gt;,</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;">#   text_validation_min &lt;dbl&gt;, text_validation_max &lt;dbl&gt;, required_field &lt;lgl&gt;,</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;">#   branching_logic &lt;chr&gt;, identifier &lt;chr&gt;, field_annotation &lt;chr&gt;,</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;">#   field_note &lt;chr&gt;, section_header &lt;chr&gt;, form_label &lt;chr&gt;, …</span></span></span></code></pre></div>
-<p><code>relationships$references</code> preserves expressions and
-source locations, while <code>relationships$issues</code> retains
-related interpretation issues and their evidence.
-<code>relationships$coverage</code> summarizes all project-wide
-inspection limits and exclusions, independently of the selected field.
-The viewer uses the same Upstream, Downstream, Summary, and Project
-Coverage terms and shows every reference by default. The bundled
-codebook includes metadata-only examples of indirect paths, annotations,
-and interpretation notes around <code>weight_kg</code>. Use
-<code>include_diagnostics = TRUE</code> to include Project Diagnostics,
-a project-wide interpretation issue table. Request
-<code>include_inspection_log = TRUE</code> separately for the full
-inventory of inspected locations, including blanks. Use
-<code><a href="../reference/view_field_relationship_summary.html">view_field_relationship_summary()</a></code> to explore the report and
-<code><a href="../reference/save_field_relationship_summary.html">save_field_relationship_summary()</a></code> to save a standalone HTML
-viewer. See <a href="field-relationships.html">Exploring Field
-Relationships</a> for details.</p>
+<code class="sourceCode R"><span><span class="va">report</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/field_relationship_summary.html">field_relationship_summary</a></span><span class="op">(</span><span class="st">"weight_kg"</span>, <span class="va">mock_codebook</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/view_field_relationship_summary.html">view_field_relationship_summary</a></span><span class="op">(</span><span class="va">report</span><span class="op">)</span></span></code></pre></div>
+<p>See <a href="field-relationships.html">Exploring Field
+Relationships</a> for the reference chain, original expressions, and
+guidance on interpreting the report. Reuse the same codebook to explore
+other fields without additional API calls.</p>
 </div>
 <div class="section level2">
 <h2 id="record-status-dashboard">Record status dashboard<a class="anchor" aria-label="anchor" href="#record-status-dashboard"></a>

@@ -2,11 +2,43 @@
 
 ## REDCapExploreR 0.1.0
 
-- Identify referenced checkbox options in Summary using REDCap field
-  notation, raw codes, and labels. Add Referenced choice to relationship
-  viewer tables and clarify the source choice-label column as Containing
-  choice code. Demonstrate Fever-specific branching in the bundled
-  codebook and vignette.
+- Align the optional Project Diagnostics columns in R and the viewer.
+  The `details` list-column holds the source ID, item kind,
+  interpretation status, and associated occurrence IDs.
+
+- Align Project Coverage columns in R and the viewer. Coverage exposes
+  the counts of available locations and nonblank expressions directly,
+  and the printed report summarizes source availability and
+  interpretation limits.
+
+- Align the Metadata References overview columns in R and the viewer.
+  The `details` list-column holds the technical metadata, chain paths,
+  and individual `occurrences` for each row.
+
+- Include field-specific interpretation findings in Metadata References.
+  Use `interpretation_note` to find flagged rows and `entry_type` to
+  identify issue-only rows in `metadata_references`.
+
+- Use `interpretation_note` in R report tables to match Interpretation
+  note in the viewer.
+
+- Match the Relationships columns in R and the viewer. The
+  `related_field_definition` list-column in R and the expandable Related
+  Field Definition column in HTML show the related field’s dictionary
+  metadata.
+
+- Combine upstream and downstream items in the viewer’s Relationships
+  table. Metadata References shows grouped explanations and expandable
+  reference details. In R, filter `relationships` by `direction` in
+  place of the previous `upstream` and `downstream` tables. Use
+  `metadata_references` for grouped rows and bind the `occurrences`
+  tables from `details` for individual references.
+
+- Identify referenced checkbox options in Metadata References using
+  REDCap field notation, raw codes, and labels. Add Referenced choice to
+  relationship viewer tables and clarify the source choice-label column
+  as Containing choice code. Demonstrate Fever-specific branching in the
+  bundled codebook and vignette.
 
 - Rename the optional diagnostics viewer to Project Diagnostics and show
   only project-wide interpretation issues. Request
@@ -15,7 +47,7 @@
 
 - Make relationship report coverage identical for every field using the
   same codebook. Project Coverage includes all project interpretation
-  limits; field-specific evidence remains in Issues.
+  limits; field-specific findings appear in Metadata References.
 
 - Handle REDCap’s explicit non-applicable event, form/event mapping, and
   arm responses for classic projects, and the response for projects
@@ -39,9 +71,7 @@
   realistic weight/BMI relationships.
 
 - Expanded `mock_codebook` with upstream and downstream relationship
-  examples, including indirect paths and interpretation notes. Viewer
-  sections now use the same Field, Upstream, Downstream, Summary, and
-  Coverage terms as the R report.
+  examples, including indirect paths and interpretation notes.
 
 - Add
   [`field_relationship_summary()`](https://chop-cgtinformatics.github.io/REDCapExploreR/reference/field_relationship_summary.md)
